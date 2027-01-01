@@ -892,7 +892,7 @@ func (c *ApiController) Login() {
 			}
 
 			// disable the verification code
-			err = object.DisableVerificationCode(checkDest)
+			err = object.ConsumeVerificationCode(checkDest, authForm.Code, c.GetAcceptLanguage())
 			if err != nil {
 				c.ResponseError(err.Error(), nil)
 				return

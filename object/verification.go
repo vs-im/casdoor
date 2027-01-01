@@ -209,12 +209,17 @@ func AddToVerificationRecord(user *User, provider *Provider, organization *Organ
 	record.CreatedTime = util.GetCurrentTime()
 
 	record.Provider = provider.Name
-	record.Receiver = dest
+	record.Receiver = strings.ToLower(dest)
 	record.Code = code
 	record.Time = time.Now().Unix()
 	record.IsUsed = false
 
-	_, err := ormer.Engine.Insert(record)
+	err := disableVerificationCodes(record.Receiver, record.Time)
+	if err != nil {
+		return err
+	}
+
+	_, err = ormer.Engine.Insert(record)
 	if err != nil {
 		return err
 	}
@@ -303,7 +308,7 @@ func getUnusedVerificationRecord(dest string) (*VerificationRecord, error) {
 }
 
 func CheckVerificationCode(dest string, code string, lang string) (*VerifyResult, error) {
-	record, err := getVerificationRecord(dest)
+	record, err := getVerificationRecord(strings.ToLower(dest))
 	if err != nil {
 		return nil, err
 	}
@@ -348,17 +353,29 @@ func CheckVerificationCode(dest string, code string, lang string) (*VerifyResult
 	return &VerifyResult{VerificationSuccess, ""}, nil
 }
 
-func DisableVerificationCode(dest string) error {
+func ConsumeVerificationCode(dest string, code string, lang string) error {
+	dest = strings.ToLower(dest)
 	record, err := getUnusedVerificationRecord(dest)
 	if err != nil {
 		return err
 	}
-	if record == nil {
-		return nil
+	if record == nil || record.Code != code {
+		return errors.New(i18n.Translate(lang, "verification:The verification code has already been used!"))
 	}
 
-	record.IsUsed = true
-	_, err = ormer.Engine.ID(core.PK{record.Owner, record.Name}).AllCols().Update(record)
+	affected, err := ormer.Engine.ID(core.PK{record.Owner, record.Name}).And("is_used = ?", false).Cols("is_used").Update(&VerificationRecord{IsUsed: true})
+	if err != nil {
+		return err
+	}
+	if affected != 1 {
+		return errors.New(i18n.Translate(lang, "verification:The verification code has already been used!"))
+	}
+
+	return disableVerificationCodes(dest, record.Time)
+}
+
+func disableVerificationCodes(dest string, sentUntil int64) error {
+	_, err := ormer.Engine.Where("receiver = ? and is_used = ? and time <= ?", dest, false, sentUntil).Cols("is_used").Update(&VerificationRecord{IsUsed: true})
 	return err
 }
 

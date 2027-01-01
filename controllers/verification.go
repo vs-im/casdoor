@@ -672,6 +672,12 @@ func (c *ApiController) ResetEmailOrPhone() {
 		return
 	}
 
+	err = object.ConsumeVerificationCode(checkDest, code, c.GetAcceptLanguage())
+	if err != nil {
+		c.ResponseError(err.Error())
+		return
+	}
+
 	switch destType {
 	case object.VerifyTypeEmail:
 		id := user.GetId()
@@ -697,12 +703,6 @@ func (c *ApiController) ResetEmailOrPhone() {
 	}
 	if organization.UseEmailAsUsername {
 		c.SetSessionUsername(user.GetId())
-	}
-
-	err = object.DisableVerificationCode(checkDest)
-	if err != nil {
-		c.ResponseError(err.Error())
-		return
 	}
 
 	c.ResponseOk()
@@ -783,7 +783,7 @@ func (c *ApiController) VerifyCode() {
 	}
 
 	if !isMasterCode {
-		err = object.DisableVerificationCode(checkDest)
+		err = object.ConsumeVerificationCode(checkDest, authForm.Code, c.GetAcceptLanguage())
 		if err != nil {
 			c.ResponseError(err.Error())
 			return

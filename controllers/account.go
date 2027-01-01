@@ -285,6 +285,22 @@ func (c *ApiController) Signup() {
 		user.Tag = application.DefaultTag
 	}
 
+	if userEmailVerified {
+		err = object.ConsumeVerificationCode(authForm.Email, authForm.EmailCode, c.GetAcceptLanguage())
+		if err != nil {
+			c.ResponseError(err.Error())
+			return
+		}
+	}
+
+	if checkPhone != "" {
+		err = object.ConsumeVerificationCode(checkPhone, authForm.PhoneCode, c.GetAcceptLanguage())
+		if err != nil {
+			c.ResponseError(err.Error())
+			return
+		}
+	}
+
 	user, _, err = c.createSignupUser(user, false)
 	if err != nil {
 		c.ResponseError(err.Error())
@@ -305,22 +321,6 @@ func (c *ApiController) Signup() {
 		c.SetSessionUsername(user.GetId())
 	} else if user.Type == "paid-user" {
 		c.SetSession("paidUsername", user.GetId())
-	}
-
-	if authForm.Email != "" {
-		err = object.DisableVerificationCode(authForm.Email)
-		if err != nil {
-			c.ResponseError(err.Error())
-			return
-		}
-	}
-
-	if checkPhone != "" {
-		err = object.DisableVerificationCode(checkPhone)
-		if err != nil {
-			c.ResponseError(err.Error())
-			return
-		}
 	}
 
 	c.Ctx.Input.SetParam("recordUserId", user.GetId())
