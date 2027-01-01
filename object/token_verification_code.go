@@ -160,14 +160,22 @@ func GetVerificationCodeToken(application *Application, username string, country
 		}, nil
 	}
 
-	if user == nil {
-		if !application.IsVerificationCodeSignupEnabled(verifyType) {
-			return nil, &TokenError{
-				Error:            InvalidGrant,
-				ErrorDescription: "the user does not exist, and the application does not allow a verification code to sign up new account: enable signup and require no signup item that the code can't fill in",
-			}, nil
-		}
+	if user == nil && !application.IsVerificationCodeSignupEnabled(verifyType) {
+		return nil, &TokenError{
+			Error:            InvalidGrant,
+			ErrorDescription: "the user does not exist, and the application does not allow a verification code to sign up new account: enable signup and require no signup item that the code can't fill in",
+		}, nil
+	}
 
+	err = ConsumeVerificationCode(dest, code, lang)
+	if err != nil {
+		return nil, &TokenError{
+			Error:            InvalidGrant,
+			ErrorDescription: err.Error(),
+		}, nil
+	}
+
+	if user == nil {
 		user, err = addVerificationCodeUser(application, verifyType, dest, clientIp, lang)
 		if err != nil {
 			return nil, &TokenError{
@@ -181,11 +189,6 @@ func GetVerificationCodeToken(application *Application, username string, country
 		if err != nil {
 			return nil, nil, err
 		}
-	}
-
-	err = DisableVerificationCode(dest)
-	if err != nil {
-		return nil, nil, err
 	}
 
 	if user.IsMfaEnabled() {

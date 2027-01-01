@@ -44,7 +44,7 @@ func (mfa *SmsMfa) SetupVerify(passCode string, lang string) error {
 		return errors.New(result.Msg)
 	}
 
-	return nil
+	return ConsumeVerificationCode(mfa.Secret, passCode, lang)
 }
 
 func (mfa *SmsMfa) Enable(user *User) error {
@@ -85,7 +85,7 @@ func (mfa *SmsMfa) Verify(passCode string, lang string) error {
 		return errors.New(result.Msg)
 	}
 
-	return DisableVerificationCode(mfa.Secret)
+	return ConsumeVerificationCode(mfa.Secret, passCode, lang)
 }
 
 func NewSmsMfaUtil(config *MfaProps) *SmsMfa {
